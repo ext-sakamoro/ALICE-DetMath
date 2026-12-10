@@ -2047,6 +2047,7 @@ const SOURCES: &[(&str, &str)] = &[
     ("law_bits", include_str!("../src/law_bits.rs")),
     ("metric", include_str!("../src/metric.rs")),
     ("ops", include_str!("../src/ops.rs")),
+    ("rational", include_str!("../src/rational.rs")),
     ("simd", include_str!("../src/simd.rs")),
     ("semantics", include_str!("../src/semantics.rs")),
     ("single", include_str!("../src/single.rs")),
@@ -2173,7 +2174,10 @@ fn enclosing_type(src: &str, upto: usize) -> Option<&str> {
 fn public_numeric_surface() -> Vec<Surface> {
     let mut out = Vec::new();
     for (module, src) in SOURCES {
-        if IDENTIFIER_MODULES.contains(module) || BIT_MODULES.contains(module) {
+        if IDENTIFIER_MODULES.contains(module)
+            || BIT_MODULES.contains(module)
+            || INTEGER_MODULES.contains(module)
+        {
             continue;
         }
         for (ty, name) in parsed_fns(module, src) {
@@ -2247,6 +2251,69 @@ const IDENTIFIER_MODULES: &[&str] = &["semantics"];
 ///
 /// [`SEMANTICS_ID`]: alice_det_math::SEMANTICS_ID
 const BIT_MODULES: &[&str] = &["law_bits"];
+
+/// Modules of exact integer arithmetic: `rational` keeps fractions as two `i64` and computes in
+/// `i128`, with no float anywhere, so it has no bits to pin. Its values are checked against closed
+/// forms in `tests/rational.rs`; [`integer_modules_compute_no_float`] keeps the float out.
+const INTEGER_MODULES: &[&str] = &["rational"];
+
+/// An integer module defines exactly the functions expected and never names `f32` or `f64` (a float
+/// function added there would escape the pins).
+#[test]
+fn integer_modules_compute_no_float() {
+    let mut seen = Vec::new();
+    let mut read = 0;
+    for (module, src) in SOURCES {
+        if !INTEGER_MODULES.contains(module) {
+            continue;
+        }
+        read += 1;
+        for (ty, name) in parsed_fns(module, src) {
+            seen.push(format!(
+                "{module}::{}{name}",
+                ty.map(|t| t + "::").unwrap_or_default()
+            ));
+        }
+        let as_word = |word: &str| {
+            src.match_indices(word).any(|(i, _)| {
+                let ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
+                !src[..i].chars().next_back().is_some_and(ident)
+                    && !src[i + word.len()..].chars().next().is_some_and(ident)
+            })
+        };
+        for word in ["f32", "f64"] {
+            assert!(
+                !as_word(word),
+                "`{module}` mentions `{word}`: a float in an integer module escapes the pins"
+            );
+        }
+    }
+    assert_eq!(
+        read,
+        INTEGER_MODULES.len(),
+        "an integer module is missing from SOURCES"
+    );
+    seen.sort();
+    assert_eq!(
+        seen,
+        [
+            "rational::Rational::checked_add",
+            "rational::Rational::checked_div",
+            "rational::Rational::checked_mul",
+            "rational::Rational::checked_neg",
+            "rational::Rational::checked_sub",
+            "rational::Rational::denom",
+            "rational::Rational::floor",
+            "rational::Rational::fract",
+            "rational::Rational::integer",
+            "rational::Rational::mixed",
+            "rational::Rational::new",
+            "rational::Rational::numer",
+            "rational::Rational::recip",
+        ],
+        "integer module surface changed"
+    );
+}
 
 /// A bit module defines exactly the functions expected, and does no float arithmetic: its
 /// only float operation is `to_bits` (a numeric function added there would escape the pins).

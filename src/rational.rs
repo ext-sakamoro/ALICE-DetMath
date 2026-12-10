@@ -4,11 +4,8 @@
 //! not. A value is `numer / denom` with `denom > 0` and `gcd(|numer|, denom) = 1`, so two equal values
 //! have the same two integers and `==` is equality of the numbers. Every operation is computed in
 //! `i128` (a product of two `i64` fits) and reduced; a result whose reduced form does not fit in `i64`
-//! is `None`, never a wrapped or rounded value. Nothing here panics.
-//!
-//! The one conversion to a float, [`Rational::to_f64`], is a single IEEE division of two integers that
-//! `f64` holds exactly, so it is the correctly rounded value of the fraction (and the same bits on
-//! every platform); outside that range it returns `None` rather than rounding twice.
+//! is `None`, never a wrapped or rounded value. Nothing here panics, and nothing here is a float: the
+//! module is integer arithmetic only, so it has no function pin.
 
 use core::cmp::Ordering;
 
@@ -18,9 +15,6 @@ pub struct Rational {
     numer: i64,
     denom: i64,
 }
-
-/// `2^53`: every integer of magnitude up to this is exact in `f64`.
-const F64_EXACT_INT: i64 = 1 << 53;
 
 fn gcd_u128(mut a: u128, mut b: u128) -> u128 {
     while b != 0 {
@@ -56,33 +50,38 @@ fn reduce(n: i128, d: i128) -> Option<Rational> {
 
 impl Rational {
     /// `0 / 1`.
-    pub const ZERO: Rational = Rational { numer: 0, denom: 1 };
+    pub const ZERO: Self = Self { numer: 0, denom: 1 };
     /// `1 / 1`.
-    pub const ONE: Rational = Rational { numer: 1, denom: 1 };
+    pub const ONE: Self = Self { numer: 1, denom: 1 };
 
     /// The integer `n` as `n / 1`.
-    pub const fn integer(n: i64) -> Rational {
-        Rational { numer: n, denom: 1 }
+    #[must_use]
+    pub const fn integer(n: i64) -> Self {
+        Self { numer: n, denom: 1 }
     }
 
     /// `numer / denom` in lowest terms; `None` when `denom == 0`, or when the reduced value does not
     /// fit (`i64::MIN / -1`).
-    pub fn new(numer: i64, denom: i64) -> Option<Rational> {
+    #[must_use]
+    pub fn new(numer: i64, denom: i64) -> Option<Self> {
         reduce(i128::from(numer), i128::from(denom))
     }
 
     /// The numerator in lowest terms (carries the sign).
+    #[must_use]
     pub const fn numer(self) -> i64 {
         self.numer
     }
 
     /// The denominator in lowest terms (always `> 0`).
+    #[must_use]
     pub const fn denom(self) -> i64 {
         self.denom
     }
 
     /// `self + rhs`, or `None` if the reduced sum does not fit.
-    pub fn checked_add(self, rhs: Rational) -> Option<Rational> {
+    #[must_use]
+    pub fn checked_add(self, rhs: Self) -> Option<Self> {
         let (a, b) = (i128::from(self.numer), i128::from(self.denom));
         let (c, d) = (i128::from(rhs.numer), i128::from(rhs.denom));
         reduce(
@@ -92,7 +91,8 @@ impl Rational {
     }
 
     /// `self - rhs`, or `None` if the reduced difference does not fit.
-    pub fn checked_sub(self, rhs: Rational) -> Option<Rational> {
+    #[must_use]
+    pub fn checked_sub(self, rhs: Self) -> Option<Self> {
         let (a, b) = (i128::from(self.numer), i128::from(self.denom));
         let (c, d) = (i128::from(rhs.numer), i128::from(rhs.denom));
         reduce(
@@ -102,22 +102,25 @@ impl Rational {
     }
 
     /// `self × rhs`, or `None` if the reduced product does not fit.
-    pub fn checked_mul(self, rhs: Rational) -> Option<Rational> {
+    #[must_use]
+    pub fn checked_mul(self, rhs: Self) -> Option<Self> {
         let n = i128::from(self.numer).checked_mul(i128::from(rhs.numer))?;
         let d = i128::from(self.denom).checked_mul(i128::from(rhs.denom))?;
         reduce(n, d)
     }
 
     /// `self ÷ rhs`, or `None` when `rhs` is zero or the reduced quotient does not fit.
-    pub fn checked_div(self, rhs: Rational) -> Option<Rational> {
+    #[must_use]
+    pub fn checked_div(self, rhs: Self) -> Option<Self> {
         let n = i128::from(self.numer).checked_mul(i128::from(rhs.denom))?;
         let d = i128::from(self.denom).checked_mul(i128::from(rhs.numer))?;
         reduce(n, d)
     }
 
     /// `-self`, or `None` for `i64::MIN / d`.
-    pub fn checked_neg(self) -> Option<Rational> {
-        Some(Rational {
+    #[must_use]
+    pub fn checked_neg(self) -> Option<Self> {
+        Some(Self {
             numer: self.numer.checked_neg()?,
             denom: self.denom,
         })
@@ -125,18 +128,21 @@ impl Rational {
 
     /// `1 / self`, or `None` for zero (and for `i64::MIN / d`, whose reciprocal's denominator does
     /// not fit).
-    pub fn recip(self) -> Option<Rational> {
+    #[must_use]
+    pub fn recip(self) -> Option<Self> {
         reduce(i128::from(self.denom), i128::from(self.numer))
     }
 
     /// The largest integer `<= self`.
+    #[must_use]
     pub const fn floor(self) -> i64 {
         self.numer.div_euclid(self.denom)
     }
 
     /// `self - floor(self)`, in `[0, 1)`.
-    pub const fn fract(self) -> Rational {
-        Rational {
+    #[must_use]
+    pub const fn fract(self) -> Self {
+        Self {
             numer: self.numer.rem_euclid(self.denom),
             denom: self.denom,
         }
@@ -144,31 +150,21 @@ impl Rational {
 
     /// The mixed-number parts `(floor(self), fract(self))`: `7/3` is `(2, 1/3)`, `-7/3` is
     /// `(-3, 2/3)`.
-    pub const fn mixed(self) -> (i64, Rational) {
+    #[must_use]
+    pub const fn mixed(self) -> (i64, Self) {
         (self.floor(), self.fract())
-    }
-
-    /// The correctly rounded `f64` of the fraction, when both integers are at most `2^53` in
-    /// magnitude (then each is exact in `f64` and one IEEE division rounds once); `None` otherwise.
-    pub fn to_f64(self) -> Option<f64> {
-        if self.numer.unsigned_abs() > F64_EXACT_INT.unsigned_abs() || self.denom > F64_EXACT_INT {
-            return None;
-        }
-        // Both casts are exact by the check above.
-        #[allow(clippy::cast_precision_loss)]
-        Some(self.numer as f64 / self.denom as f64)
     }
 }
 
 impl PartialOrd for Rational {
-    fn partial_cmp(&self, other: &Rational) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
 impl Ord for Rational {
     /// `a/b <=> c/d` as `a·d <=> c·b` in `i128` (both denominators positive; each product fits).
-    fn cmp(&self, other: &Rational) -> Ordering {
+    fn cmp(&self, other: &Self) -> Ordering {
         let l = i128::from(self.numer) * i128::from(other.denom);
         let r = i128::from(other.numer) * i128::from(self.denom);
         l.cmp(&r)

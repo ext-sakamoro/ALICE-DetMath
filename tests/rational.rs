@@ -1,20 +1,16 @@
 //! `Rational` against closed forms and published values, never against its own output.
 //!
-//! Oracles: the telescoping sum Σ_{k=1}^{n} 1/(k(k+1)) = n/(n+1); the geometric sum
-//! Σ_{k=0}^{n} 2^-k = 2 - 2^-n; the harmonic numbers H_10, H_20, H_40 from OEIS A001008 (numerators)
-//! and A002805 (denominators); order and equality against integer cross-multiplication; floor /
-//! fractional part against Euclidean division; the f64 conversion against one IEEE division of two
-//! exact integers. Degenerate inputs (zero denominator, division by zero, i64::MIN, overflow) each
-//! have their stated result asserted.
+//! Oracles: the telescoping sum `Σ_{k=1}^{n} 1/(k(k+1)) = n/(n+1)`; the geometric sum
+//! `Σ_{k=0}^{n} 2^-k = 2 - 2^-n`; the harmonic numbers `H_10`, `H_20`, `H_40` from OEIS A001008
+//! (numerators) and A002805 (denominators); order and equality against integer cross-multiplication;
+//! floor / fractional part against Euclidean division. Degenerate inputs (zero denominator, division
+//! by zero, `i64::MIN`, overflow) each have their stated result asserted.
 
 use alice_det_math::Rational;
 use core::cmp::Ordering;
 
 fn r(n: i64, d: i64) -> Rational {
-    match Rational::new(n, d) {
-        Some(x) => x,
-        None => panic!("test input {n}/{d} is not a fraction"),
-    }
+    Rational::new(n, d).unwrap_or_else(|| panic!("test input {n}/{d} is not a fraction"))
 }
 
 #[test]
@@ -81,8 +77,8 @@ fn harmonic_sum_ends_in_none_not_a_wrong_value() {
     let mut s = Rational::ZERO;
     let mut saw_none = false;
     for k in 1..=80_i64 {
-        match s.checked_add(r(1, k)) {
-            Some(next) => {
+        if let Some(next) = s.checked_add(r(1, k)) {
+            {
                 // next - s == 1/k  <=>  (next.n * s.d - s.n * next.d) * k == next.d * s.d
                 let lhs = (i128::from(next.numer()) * i128::from(s.denom())
                     - i128::from(s.numer()) * i128::from(next.denom()))
@@ -94,10 +90,9 @@ fn harmonic_sum_ends_in_none_not_a_wrong_value() {
                 );
                 s = next;
             }
-            None => {
-                saw_none = true;
-                break;
-            }
+        } else {
+            saw_none = true;
+            break;
         }
     }
     assert!(saw_none, "H_80 cannot fit in i64; the sum must report it");
@@ -157,29 +152,6 @@ fn floor_fract_mixed_match_euclidean_division() {
     }
     assert_eq!(r(7, 3).mixed(), (2, r(1, 3)));
     assert_eq!(r(-7, 3).mixed(), (-3, r(2, 3)));
-}
-
-#[test]
-fn to_f64_is_one_correctly_rounded_division() {
-    assert_eq!(r(3, 4).to_f64(), Some(0.75));
-    assert_eq!(
-        r(1, 3).to_f64().map(f64::to_bits),
-        Some((1.0_f64 / 3.0).to_bits())
-    );
-    assert_eq!(
-        r(-2, 7).to_f64().map(f64::to_bits),
-        Some((-2.0_f64 / 7.0).to_bits())
-    );
-    let lim = 1_i64 << 53;
-    assert_eq!(
-        r(lim, 3).to_f64().map(f64::to_bits),
-        Some((9_007_199_254_740_992.0_f64 / 3.0).to_bits())
-    );
-    assert_eq!(r(1, lim).to_f64(), Some(2.0_f64.powi(-53)));
-    // beyond 2^53 one integer is not exact in f64: no value rather than two roundings
-    assert_eq!(r(lim + 1, 2).to_f64(), None);
-    assert_eq!(r(-(lim + 1), 2).to_f64(), None);
-    assert_eq!(r(1, lim + 1).to_f64(), None);
 }
 
 #[test]
