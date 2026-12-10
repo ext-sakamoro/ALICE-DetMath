@@ -158,6 +158,11 @@ for (i, xi) in x.to_array().into_iter().enumerate() {
   digest is built from, and refuse every NaN but the canonical one
   (`NonCanonicalNan`) instead of mapping it, so a value that leaked a
   platform NaN is reported on every target rather than moving a digest on one
+- **`Rational`**: an exact fraction of two `i64` in lowest terms; add, subtract,
+<!-- claim-test: telescoping_sum_is_n_over_n_plus_one -->
+  multiply and divide are computed in `i128` and reduced, and a result that does
+  not fit is `None` rather than a rounded or wrapped value; `to_f64` is one IEEE
+  division (correctly rounded) when both integers are at most 2^53, else `None`
 - **Pinned**: `tests/golden.rs` holds a SHA-256 of every function over a fixed
   input grid; CI reproduces it on macOS ARM / Intel, Linux x86 / ARM, Windows,
   wasm32 (wasmtime), with the SSE2-only SIMD fallback, with AVX2 + FMA forced
