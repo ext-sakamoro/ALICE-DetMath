@@ -243,6 +243,151 @@ fn atan64_within_1_ulp_of_correctly_rounded_reference() {
     print_libm_gap("atan64", rows.iter().map(|&(x, _)| x), atan64, f64::atan);
 }
 
+const ASIN_ACOS64_REFERENCE: &str = include_str!("data/asin_acos64_reference.txt");
+
+/// `(x, asin x, acos x)` of the committed reference, correctly rounded by an
+/// independent 2400-bit evaluation (`scripts/gen_asin_acos64_reference.py`).
+fn asin_acos64_reference() -> Vec<[f64; 3]> {
+    let rows: Vec<[f64; 3]> = data_rows(ASIN_ACOS64_REFERENCE).map(hex_row::<3>).collect();
+    assert!(
+        rows.len() > 2000,
+        "asin/acos64 reference has {} rows",
+        rows.len()
+    );
+    rows
+}
+
+/// Which branch of fdlibm `e_asin.c` evaluates `asin64(x)`: `x` itself below
+/// 2^-27, the rational in `x²` below 0.5, the split square root below 0.975,
+/// the plain square root below 1, and `±1` exactly.
+fn asin_branch(x: f64) -> usize {
+    let ax = x.abs();
+    if ax < 7.450_580_596_923_828_125e-9 {
+        0
+    } else if ax < 0.5 {
+        1
+    } else if ax < 0.975 {
+        2
+    } else if ax < 1.0 {
+        3
+    } else {
+        4
+    }
+}
+
+/// Which branch of fdlibm `e_acos.c` evaluates `acos64(x)`: `π/2` below
+/// 2^-57, the rational in `x²` below 0.5, `x ≤ -0.5`, `0.5 ≤ x < 1`, and
+/// `±1` exactly.
+fn acos_branch(x: f64) -> usize {
+    let ax = x.abs();
+    if ax >= 1.0 {
+        4
+    } else if ax < 6.938_893_903_907_228_377_6e-18 {
+        0
+    } else if ax < 0.5 {
+        1
+    } else if x < 0.0 {
+        2
+    } else {
+        3
+    }
+}
+
+/// `asin64` and `acos64` against the committed high-precision reference, over
+/// inputs that reach every branch of fdlibm `e_asin.c` / `e_acos.c`; the
+/// census fails if any branch went unmeasured.
+#[test]
+fn asin64_acos64_within_1_ulp_of_correctly_rounded_reference() {
+    let rows = asin_acos64_reference();
+    let (mut worst_s, mut worst_c) = ((0u64, 0.0f64), (0u64, 0.0f64));
+    let (mut seen_s, mut seen_c) = ([0usize; 5], [0usize; 5]);
+    // rows not correctly rounded, per function and branch
+    let (mut off_s, mut off_c) = ([0usize; 5], [0usize; 5]);
+    for &[x, s, c] in &rows {
+        seen_s[asin_branch(x)] += 1;
+        seen_c[acos_branch(x)] += 1;
+        let ds = ulp_diff64(asin64(x), s);
+        off_s[asin_branch(x)] += usize::from(ds != 0);
+        if ds > worst_s.0 {
+            worst_s = (ds, x);
+        }
+        let dc = ulp_diff64(acos64(x), c);
+        off_c[acos_branch(x)] += usize::from(dc != 0);
+        if dc > worst_c.0 {
+            worst_c = (dc, x);
+        }
+    }
+    println!(
+        "asin64 max {} ulp (at {:e}), acos64 max {} ulp (at {:e}) over {} reference rows; branch census asin {:?} acos {:?}",
+        worst_s.0,
+        worst_s.1,
+        worst_c.0,
+        worst_c.1,
+        rows.len(),
+        seen_s,
+        seen_c
+    );
+    println!("rows off by 1 ulp: asin {off_s:?} acos {off_c:?}");
+    // ±1 is two inputs; every other branch has to be measured densely
+    for (b, &n) in seen_s.iter().enumerate() {
+        assert!(
+            n >= if b == 4 { 2 } else { 20 },
+            "asin branch {b} got only {n} of the reference inputs"
+        );
+    }
+    for (b, &n) in seen_c.iter().enumerate() {
+        assert!(
+            n >= if b == 4 { 2 } else { 20 },
+            "acos branch {b} got only {n} of the reference inputs"
+        );
+    }
+    assert!(
+        worst_s.0 <= 1,
+        "asin64 {} ulp at {:e}",
+        worst_s.0,
+        worst_s.1
+    );
+    assert!(
+        worst_c.0 <= 1,
+        "acos64 {} ulp at {:e}",
+        worst_c.0,
+        worst_c.1
+    );
+    // Which rows are 1 ulp off is pinned per branch: the bits are the same on
+    // every target, so the counts are too. A ≤ 1 ulp bound alone does not see
+    // a term worth a fraction of an ulp: leaving out the `π/2` low part in the
+    // `|x| ≥ 0.975` branch of `asin64` keeps every row within 1 ulp but moves
+    // that branch from 10 rows off to 138.
+    assert_eq!(
+        off_s,
+        [0, 6, 40, 10, 0],
+        "asin64 rows not correctly rounded"
+    );
+    assert_eq!(
+        off_c,
+        [0, 41, 28, 3, 0],
+        "acos64 rows not correctly rounded"
+    );
+
+    // the exact values at the ends of the domain
+    assert_eq!(asin64(0.0).to_bits(), 0.0f64.to_bits());
+    assert_eq!(asin64(-0.0).to_bits(), (-0.0f64).to_bits());
+    assert_eq!(acos64(1.0).to_bits(), 0.0f64.to_bits());
+    assert!(asin64(1.0 + f64::EPSILON).is_nan() && acos64(-1.0 - f64::EPSILON).is_nan());
+    // asin is odd, bitwise
+    for &[x, _, _] in &rows {
+        let ax = x.abs();
+        assert_eq!(
+            asin64(-ax).to_bits(),
+            (-asin64(ax)).to_bits(),
+            "asin64(-{ax:e})"
+        );
+    }
+    let xs = || rows.iter().map(|r| r[0]);
+    print_libm_gap("asin64", xs(), asin64, f64::asin);
+    print_libm_gap("acos64", xs(), acos64, f64::acos);
+}
+
 #[test]
 fn exp_within_2_ulp_of_correctly_rounded() {
     assert!(sweep32(-87.0, 88.0, 400_000, exp, r32(f64::exp)) <= 2);

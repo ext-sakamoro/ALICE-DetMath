@@ -65,6 +65,7 @@
 //! | [`sin64`] / [`cos64`] / [`sin_cos64`] | every finite `f64` (Cody–Waite below `2^20·π/2`, Payne–Hanek above) | ≤ 1 ulp of correctly rounded, measured max 1 over 6234 points of an independent 2400-bit reference (musl `sin.c` / `cos.c`) |
 //! | [`tan64`] | every finite `f64` (same reduction as [`sin64`]) | ≤ 1 ulp of correctly rounded, measured max 1 over 6310 points of an independent 2400-bit reference (fdlibm `k_tan.c`) |
 //! | [`atan64`] / [`atan2_64`] | every finite `f64`, all quadrants | ≤ 1 ulp of correctly rounded, measured max 1 over 1758 points of an independent 2400-bit reference covering every branch of the reduction (fdlibm `s_atan.c` / `e_atan2.c`) |
+//! | [`asin64`] / [`acos64`] | `[-1, 1]` (`NaN` outside) | ≤ 1 ulp of correctly rounded, measured max 1 over 2136 points of an independent 2400-bit reference covering every branch (fdlibm `e_asin.c` / `e_acos.c`); 56 / 72 of those points are 1 ulp off, the rest correctly rounded (`tests/accuracy.rs`) |
 //! | [`erf()`] | finite | ≤ 1 ulp, measured max 0 over 7250 points of an independent 2400-bit reference ([`erf64`] rounded once) |
 //! | [`erf64`] | every finite `f64` | ≤ 1 ulp of correctly rounded, measured max 1 over 6492 points of an independent 2400-bit reference covering every branch (musl `erf.c` from fdlibm `s_erf.c`, with [`exp64`]) |
 //! | [`exp64`] / [`ln64`] | `[-745, 710]` / `[1e-300, 1e300]` | ≤ 2 ulp, measured max 1 against an independent 2400-bit reference (fdlibm algorithms) |

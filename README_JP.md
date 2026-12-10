@@ -210,6 +210,7 @@ uv run --with mpmath python3 scripts/gen_exp64_reference.py
 uv run --with mpmath python3 scripts/gen_log64_reference.py
 uv run --with mpmath python3 scripts/gen_powf64_reference.py
 uv run --with mpmath python3 scripts/gen_atan64_reference.py
+uv run --with mpmath python3 scripts/gen_asin_acos64_reference.py
 ```
 
 ## no_std
