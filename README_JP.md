@@ -290,7 +290,7 @@ ALICE-Law の `scripts/gen-law-readme-block.py` が ALICE-Law `44a0dfb2cef0` と
 | G12 public-repo-text-rules | 適合 | the public-text.yml job runs scripts/public_text.sh, which fetches ALICE-Law's own scripts/public_text_check.py at the revision .github/public-text-pin names … |
 | G13 no-unspecified-order | 適合 | two layers: clippy resolves paths, so a renamed import, a re-export or a macro expansion inside this crate that reaches std::thread::spawn / scope / Builder or … |
 | G14 float-environment-invariants | 適合 | the simd-paths job runs the tests under three codegen settings, one of them target-cpu=native, to show the results do not depend on the CPU; those are test … |
-| G15 surface-claims | 未申告 |  |
+| G15 surface-claims | 未確認 | not adopted yet: this repository's CI does not run ALICE-Law's scripts/surface_claims_check.py, and [package.metadata.alice] surfaces is not declared. … |
 
 ### feature と保証の範囲
 
