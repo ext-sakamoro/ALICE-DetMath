@@ -4,7 +4,7 @@
 //! rolls, a test's random inputs). It is not for secrets: the state is the last output's preimage
 //! under a fixed bijection, so the sequence is predictable from one output.
 //!
-//! The algorithm is SplitMix64 (Steele, Lea and Flood, "Fast splittable pseudorandom number
+//! The algorithm is `SplitMix64` (Steele, Lea and Flood, "Fast splittable pseudorandom number
 //! generators", OOPSLA 2014) in the form of Vigna's `splitmix64.c`: the state moves by the odd
 //! constant `0x9e37_79b9_7f4a_7c15` and the output is the new state through two
 //! xor-shift-multiply rounds. [`SplitMix64::below`] returns an integer in `0..n` with every value
@@ -13,7 +13,7 @@
 //! function pin; `tests/rng.rs` checks it against values written from the published algorithm by
 //! a separate program.
 
-/// SplitMix64 state. Two generators with the same state give the same sequence.
+/// `SplitMix64` state. Two generators with the same state give the same sequence.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SplitMix64 {
     state: u64,
