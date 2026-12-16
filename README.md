@@ -163,6 +163,11 @@ for (i, xi) in x.to_array().into_iter().enumerate() {
   multiply and divide are computed in `i128` and reduced, and a result that does
   not fit is `None` rather than a rounded or wrapped value (integer arithmetic
   only, so it carries no function pin)
+- **`SplitMix64`**: a reproducible integer random sequence for rules that must
+<!-- claim-test: seed_1234567_matches_the_published_sequence -->
+  give the same result on every machine from the same seed; `below(n)` returns
+  every value of `0..n` equally likely (not for secrets; integer arithmetic only,
+  so it carries no function pin)
 - **Pinned**: `tests/golden.rs` holds a SHA-256 of every function over a fixed
   input grid; CI reproduces it on macOS ARM / Intel, Linux x86 / ARM, Windows,
   wasm32 (wasmtime), with the SSE2-only SIMD fallback, with AVX2 + FMA forced

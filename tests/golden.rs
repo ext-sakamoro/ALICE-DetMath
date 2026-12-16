@@ -2048,6 +2048,7 @@ const SOURCES: &[(&str, &str)] = &[
     ("metric", include_str!("../src/metric.rs")),
     ("ops", include_str!("../src/ops.rs")),
     ("rational", include_str!("../src/rational.rs")),
+    ("rng", include_str!("../src/rng.rs")),
     ("simd", include_str!("../src/simd.rs")),
     ("semantics", include_str!("../src/semantics.rs")),
     ("single", include_str!("../src/single.rs")),
@@ -2253,9 +2254,10 @@ const IDENTIFIER_MODULES: &[&str] = &["semantics"];
 const BIT_MODULES: &[&str] = &["law_bits"];
 
 /// Modules of exact integer arithmetic: `rational` keeps fractions as two `i64` and computes in
-/// `i128`, with no float anywhere, so it has no bits to pin. Its values are checked against closed
-/// forms in `tests/rational.rs`; [`integer_modules_compute_no_float`] keeps the float out.
-const INTEGER_MODULES: &[&str] = &["rational"];
+/// `i128`, and `rng` is wrapping `u64` arithmetic, with no float anywhere, so they have no bits to
+/// pin. Their values are checked against closed forms in `tests/rational.rs` and against values
+/// written from the published algorithm in `tests/rng.rs`; [`integer_modules_compute_no_float`] keeps the float out.
+const INTEGER_MODULES: &[&str] = &["rational", "rng"];
 
 /// An integer module defines exactly the functions expected and never names `f32` or `f64` (a float
 /// function added there would escape the pins).
@@ -2310,6 +2312,10 @@ fn integer_modules_compute_no_float() {
             "rational::Rational::new",
             "rational::Rational::numer",
             "rational::Rational::recip",
+            "rng::SplitMix64::below",
+            "rng::SplitMix64::new",
+            "rng::SplitMix64::next_u64",
+            "rng::SplitMix64::state",
         ],
         "integer module surface changed"
     );

@@ -170,6 +170,7 @@ pub mod law_bits;
 pub mod metric;
 pub mod ops;
 pub mod rational;
+pub mod rng;
 #[cfg(feature = "simd")]
 #[cfg_attr(docsrs, doc(cfg(feature = "simd")))]
 pub mod simd;
@@ -194,6 +195,7 @@ pub use ops::{
     argmax, argmin, clamp64, floor64, max, max64, min, min64, round, round64, sqrt, sqrt64, Select,
 };
 pub use rational::Rational;
+pub use rng::SplitMix64;
 pub use single::{
     acos, asin, atan, atan2, cbrt, cos, exp, hypot, ln, log10, log2, powf, powi, sin, sin_cos, tan,
     tanh,
